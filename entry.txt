@@ -1,0 +1,1 @@
+v3.1.4 — Resolved: 'five more minutes' of scrolling now correctly reports as 47 minutes; the thumb accepts no responsibility.
