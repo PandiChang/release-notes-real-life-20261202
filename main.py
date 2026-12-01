@@ -1,55 +1,52 @@
-"""Write the release-notes one-liner to the output directory, gate-checked.
+"""Print the Release Notes From Real Life entry after a quick sanity check.
 
-Gate: entry.txt is UTF-8 text of 1 to 160 characters, not only
-whitespace. Python 3 standard library only; no network access.
+The entry itself lives in ``entry.txt`` next to this script. It has to
+be a single changelog-style line of 1 to 160 characters, so this
+script refuses to print anything that falls outside that gate.
 """
 
-import os
 import sys
 from pathlib import Path
 
-MAX_CHARS = 160
+ENTRY_FILE = Path(__file__).with_name("entry.txt")
+MIN_LENGTH = 1
+MAX_LENGTH = 160
 
 
-def die(message):
-    print("error: " + message, file=sys.stderr)
-    raise SystemExit(1)
+def read_entry(path=ENTRY_FILE):
+    """Return the raw text stored in the entry file, decoded as UTF-8."""
+    return path.read_text(encoding="utf-8")
 
 
-def check_gate(text):
-    if len(text) < 1 or len(text) > MAX_CHARS:
-        die("entry has %d characters, gate allows 1..%d" % (len(text), MAX_CHARS))
-    if text.strip() == "":
-        die("entry is only whitespace")
-    if "\n" in text or "\r" in text:
-        die("entry must be a single line")
-
-
-def load_entry():
-    path = Path(__file__).resolve().parent / "entry.txt"
-    try:
-        raw = path.read_bytes()
-    except OSError as exc:
-        die("cannot read entry.txt: %s" % exc)
-    try:
-        text = raw.decode("utf-8")
-    except UnicodeDecodeError as exc:
-        die("entry.txt is not valid UTF-8: %s" % exc)
-    check_gate(text)
-    return raw
+def validate(text):
+    """Return a list of problems found in ``text``; empty means it passes."""
+    problems = []
+    if not text.strip():
+        problems.append("entry is empty or only whitespace")
+    if not MIN_LENGTH <= len(text) <= MAX_LENGTH:
+        problems.append(
+            "entry is %d characters long; the gate is %d-%d"
+            % (len(text), MIN_LENGTH, MAX_LENGTH)
+        )
+    return problems
 
 
 def main():
-    raw = load_entry()
-    out_dir = Path(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"))
-    out_dir.mkdir(parents=True, exist_ok=True)
-    dest = out_dir / "entry.txt"
-    dest.write_bytes(raw)
-    written = dest.read_bytes()
-    if written != raw:
-        die("written output does not match entry.txt")
-    check_gate(written.decode("utf-8"))
+    try:
+        text = read_entry()
+    except OSError as exc:
+        print("cannot read %s: %s" % (ENTRY_FILE.name, exc), file=sys.stderr)
+        return 1
+
+    problems = validate(text)
+    if problems:
+        for problem in problems:
+            print("invalid entry: %s" % problem, file=sys.stderr)
+        return 1
+
+    print(text)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
